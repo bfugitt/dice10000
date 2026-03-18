@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10,000 Dice Game - Garden Edition</title>
+  
+  <!-- Tailwind CSS for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React and ReactDOM for the UI -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel to compile JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-[#f4f7f4] font-sans text-stone-700 m-0 p-0 h-screen overflow-hidden">
+  
+  <div id="root" class="h-full"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- HELPER FUNCTIONS ---
+
+    const evaluateSelection = (diceArray) => {
+      const values = diceArray.map(d => d.value);
+      if (values.length === 0) return { score: 0, isValid: false };
+
+      let score = 0;
+      let counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+      values.forEach(v => counts[v]++);
+
+      let validCount = 0;
+
+      // Straight 1-6
+      if (values.length === 6 && Object.values(counts).every(c => c === 1)) {
+        return { score: 1500, isValid: true };
+      }
+
+      // Three Pairs
+      if (values.length === 6 && Object.values(counts).filter(c => c === 2).length === 3) {
+        return { score: 1500, isValid: true };
+      }
+
+      // Multiples (3 of a kind or more)
+      for (let i = 1; i <= 6; i++) {
+        if (counts[i] >= 3) {
+          let multiplier = 1;
+          if (counts[i] === 4) multiplier = 2;
+          if (counts[i] === 5) multiplier = 4;
+          if (counts[i] === 6) multiplier = 8;
+
+          let baseVal = i === 1 ? 1000 : i * 100;
+          score += baseVal * multiplier;
+          validCount += counts[i];
+          counts[i] = 0; 
+        }
+      }
+
+      // Single 1s and 5s
+      if (counts[1] > 0) {
+        score += counts[1] * 100;
+        validCount += counts[1];
+      }
+      if (counts[5] > 0) {
+        score += counts[5] * 50;
+        validCount += counts[5];
+      }
+
+      const isValid = validCount === values.length && validCount > 0;
+      return { score: isValid ? score : 0, isValid };
+    };
+
+    const canScore = (diceArray) => {
+      const values = diceArray.map(d => d.value);
+      if (values.includes(1) || values.includes(5)) return true;
+      let counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+      values.forEach(v => counts[v]++);
+      if (Object.values(counts).some(c => c >= 3)) return true;
+      if (Object.values(counts).every(c => c === 1)) return true; 
+      if (Object.values(counts).filter(c => c === 2).length === 3) return true; 
+      return false;
+    };
+
+    // --- COMPONENTS ---
+
+    const Die = ({ value, status, onClick }) => {
+      const isSelected = status === 'selected';
+      const isBanked = status === 'banked';
+
+      // Garden theme colors for pips
+      const dotClass = `bg-stone-600 rounded-full ${isBanked ? 'w-1.5 h-1.5' : 'w-2 h-2'}`;
+      
+      const getPips = () => {
+        switch (value) {
+          case 1: return <div className={`col-start-2 row-start-2 place-self-center ${dotClass}`} />;
+          case 2: return (
+            <>
+              <div className={`col-start-1 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-3 place-self-center ${dotClass}`} />
+            </>
+          );
+          case 3: return (
+            <>
+              <div className={`col-start-1 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-2 row-start-2 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-3 place-self-center ${dotClass}`} />
+            </>
+          );
+          case 4: return (
+            <>
+              <div className={`col-start-1 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-1 row-start-3 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-3 place-self-center ${dotClass}`} />
+            </>
+          );
+          case 5: return (
+            <>
+              <div className={`col-start-1 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-2 row-start-2 place-self-center ${dotClass}`} />
+              <div className={`col-start-1 row-start-3 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-3 place-self-center ${dotClass}`} />
+            </>
+          );
+          case 6: return (
+            <>
+              <div className={`col-start-1 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-1 place-self-center ${dotClass}`} />
+              <div className={`col-start-1 row-start-2 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-2 place-self-center ${dotClass}`} />
+              <div className={`col-start-1 row-start-3 place-self-center ${dotClass}`} />
+              <div className={`col-start-3 row-start-3 place-self-center ${dotClass}`} />
+            </>
+          );
+          default: return null;
+        }
+      };
+
+      // Compact sizing & muted styling
+      let baseStyle = "grid grid-cols-3 grid-rows-3 bg-[#fdfbf7] rounded-lg shadow-sm cursor-pointer transition-all duration-200 select-none border border-stone-200 ";
+      if (isBanked) {
+        baseStyle += "w-10 h-10 p-1 opacity-50 cursor-not-allowed scale-90";
+      } else {
+        baseStyle += "w-14 h-14 p-1.5 hover:-translate-y-0.5 ";
+        if (isSelected) {
+          baseStyle += "ring-2 ring-[#d4cdb3] scale-105 shadow-md bg-[#f6f3e6] border-[#e2dec7]";
+        }
+      }
+
+      return (
+        <div className={baseStyle} onClick={() => !isBanked && onClick && onClick()}>
+          {getPips()}
+        </div>
+      );
+    };
+
+    function App() {
+      const WINNING_SCORE = 10000;
+
+      const [view, setView] = useState('menu'); 
+      const [mode, setMode] = useState('cpu'); 
+      
+      const [players, setPlayers] = useState([{ name: 'Player 1', score: 0 }, { name: 'Player 2', score: 0 }]);
+      const [currentPlayer, setCurrentPlayer] = useState(0);
+      const [dice, setDice] = useState(Array.from({ length: 6 }, (_, i) => ({ id: i, value: 1, status: 'active' })));
+      const [currentTurnScore, setCurrentTurnScore] = useState(0);
+      const [phase, setPhase] = useState('roll'); 
+      const [isRolling, setIsRolling] = useState(false);
+
+      const activeDice = dice.filter(d => d.status === 'active');
+      const selectedDice = dice.filter(d => d.status === 'selected');
+      const bankedDice = dice.filter(d => d.status === 'banked');
+      
+      const { score: potentialScore, isValid: isSelectionValid } = evaluateSelection(selectedDice);
+      
+      useEffect(() => {
+        if (view !== 'play' || mode === 'human' || currentPlayer === 0 || isRolling || phase === 'win') return;
+
+        let timer;
+        if (phase === 'roll') {
+          timer = setTimeout(() => handleRoll(), 1500);
+        } else if (phase === 'select') {
+          timer = setTimeout(() => {
+            let vals = activeDice.map(d => d.value);
+            let counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+            vals.forEach(v => counts[v]++);
+            
+            let idsToSelect = [];
+            if (Object.values(counts).every(c => c === 1)) {
+               idsToSelect = activeDice.map(d => d.id); 
+            } else if (Object.values(counts).filter(c => c === 2).length === 3) {
+               idsToSelect = activeDice.map(d => d.id); 
+            } else {
+              activeDice.forEach(d => {
+                if (d.value === 1 || d.value === 5 || counts[d.value] >= 3) {
+                  idsToSelect.push(d.id);
+                }
+              });
+            }
+            
+            setDice(prev => prev.map(d => idsToSelect.includes(d.id) ? { ...d, status: 'selected' } : d));
+            setPhase('cpu-decision');
+          }, 1500);
+        } else if (phase === 'cpu-decision') {
+          timer = setTimeout(() => {
+            const cpuTotalPossible = currentTurnScore + potentialScore;
+            const remainingActive = 6 - (bankedDice.length + selectedDice.length);
+            
+            if (remainingActive === 0) {
+              handleRollAgain(); 
+            } else if (cpuTotalPossible >= 1000 || (remainingActive <= 2 && cpuTotalPossible >= 300) || (players[1].score + cpuTotalPossible >= WINNING_SCORE)) {
+              handleBank();
+            } else {
+              handleRollAgain();
+            }
+          }, 2000);
+        } else if (phase === 'farkle') {
+          timer = setTimeout(() => handleNextPlayer(), 3000);
+        }
+        
+        return () => clearTimeout(timer);
+      }, [currentPlayer, phase, isRolling, dice, currentTurnScore, potentialScore, view, mode, players]);
+
+      const startGame = (selectedMode) => {
+        setMode(selectedMode);
+        setPlayers([
+          { name: 'Player 1', score: 0 },
+          { name: selectedMode === 'cpu' ? 'Computer' : 'Player 2', score: 0 }
+        ]);
+        setCurrentPlayer(0);
+        resetTurn();
+        setView('play');
+      };
+
+      const resetTurn = () => {
+        setDice(Array.from({ length: 6 }, (_, i) => ({ id: i, value: 1, status: 'active' })));
+        setCurrentTurnScore(0);
+        setPhase('roll');
+      };
+
+      const handleRoll = () => {
+        setIsRolling(true);
+        let rolls = 0;
+        
+        const interval = setInterval(() => {
+          setDice(prev => prev.map(d => d.status === 'active' ? { ...d, value: Math.ceil(Math.random() * 6) } : d));
+          rolls++;
+          if (rolls > 10) {
+            clearInterval(interval);
+            setIsRolling(false);
+            
+            setDice(prev => {
+              const finalDice = prev.map(d => d.status === 'active' ? { ...d, value: Math.ceil(Math.random() * 6) } : d);
+              const newActive = finalDice.filter(d => d.status === 'active');
+              
+              if (!canScore(newActive)) {
+                setPhase('farkle');
+              } else {
+                setPhase('select');
+              }
+              return finalDice;
+            });
+          }
+        }, 50);
+      };
+
+      const toggleDie = (id) => {
+        if (currentPlayer === 1 && mode === 'cpu') return; 
+        setDice(prev => prev.map(d => {
+          if (d.id === id && d.status !== 'banked') {
+            return { ...d, status: d.status === 'active' ? 'selected' : 'active' };
+          }
+          return d;
+        }));
+      };
+
+      const handleRollAgain = () => {
+        if (!isSelectionValid && selectedDice.length > 0) return;
+        
+        setCurrentTurnScore(prev => prev + potentialScore);
+        
+        setDice(prev => {
+          let nextDice = prev.map(d => d.status === 'selected' ? { ...d, status: 'banked' } : d);
+          // If all dice are banked, free them up for a "Full Bloom"
+          if (nextDice.every(d => d.status === 'banked')) {
+            nextDice = nextDice.map(d => ({ ...d, status: 'active' }));
+          }
+          return nextDice;
+        });
+        setPhase('roll');
+      };
+
+      const handleBank = () => {
+        if (!isSelectionValid && selectedDice.length > 0) return;
+        
+        const finalScore = currentTurnScore + potentialScore;
+        const newPlayers = [...players];
+        newPlayers[currentPlayer].score += finalScore;
+        setPlayers(newPlayers);
+        
+        if (newPlayers[currentPlayer].score >= WINNING_SCORE) {
+          setPhase('win');
+        } else {
+          handleNextPlayer();
+        }
+      };
+
+      const handleNextPlayer = () => {
+        setCurrentPlayer(currentPlayer === 0 ? 1 : 0);
+        resetTurn();
+      };
+
+      // Explicitly tailored for kids regarding risk/reward
+      const getHelperMessage = () => {
+        if (phase === 'win') return `${players[currentPlayer].name} blossoms! They won the game!`;
+        if (currentPlayer === 1 && mode === 'cpu') {
+          if (phase === 'roll') return "Computer is rolling...";
+          if (phase === 'select') return "Computer is picking its scoring dice...";
+          if (phase === 'cpu-decision') return "Computer is deciding whether to risk it or save its points...";
+          if (phase === 'farkle') return "Computer got no points! It loses this turn's score. Your turn!";
+        }
+
+        if (phase === 'roll') {
+          return bankedDice.length === 0 
+            ? "Your turn! Roll the dice to start earning points." 
+            : "You decided to risk it! Rolling the remaining dice...";
+        }
+        if (phase === 'select') {
+          if (selectedDice.length === 0) return "Pick your scoring dice (1s, 5s, or triples) to get points.";
+          if (!isSelectionValid) return "Those dice don't score points together. Unselect the extra ones.";
+          return `Nice! That's ${potentialScore} points. 'Save & Stop' to keep them, or 'Risk It!' for more (but if you get 0 next roll, you lose these!)`;
+        }
+        if (phase === 'farkle') return "Oh no! No scoring dice! You lose the points from this turn. (Your safely saved total stays the same!)";
+        
+        return "Let's play!";
+      };
+
+      // --- RENDER VIEWS ---
+
+      if (view === 'menu') {
+        return (
+          <div className="h-full bg-[#f4f7f4] flex flex-col items-center justify-center p-4">
+            <div className="max-w-md w-full bg-[#fdfbf7] rounded-xl shadow-md overflow-hidden border border-[#e2e8e0]">
+              <div className="bg-[#718b76] p-8 text-center text-[#fdfbf7]">
+                <h1 className="text-4xl font-light mb-2 tracking-widest flex justify-center items-center gap-3">
+                  <span>🪴</span> 10,000 <span>🪴</span>
+                </h1>
+                <p className="text-sm opacity-90 font-medium tracking-widest uppercase">Garden Edition</p>
+              </div>
+              <div className="p-6 flex flex-col gap-3">
+                <button onClick={() => startGame('cpu')} className="w-full py-3 bg-[#c2a878] hover:bg-[#b59a68] text-white text-lg font-medium rounded-lg transition shadow-sm">
+                  Play vs Computer
+                </button>
+                <button onClick={() => startGame('human')} className="w-full py-3 bg-[#89a7b1] hover:bg-[#7896a0] text-white text-lg font-medium rounded-lg transition shadow-sm">
+                  Play vs Friend
+                </button>
+                <button onClick={() => setView('rules')} className="w-full py-3 bg-[#e2e8e0] hover:bg-[#d1d9ce] text-[#556958] text-lg font-medium rounded-lg transition mt-2">
+                  How to Play
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      if (view === 'rules') {
+        return (
+          <div className="h-full bg-[#f4f7f4] flex flex-col items-center justify-center p-4">
+            <div className="max-w-2xl w-full max-h-full overflow-y-auto bg-[#fdfbf7] rounded-xl shadow-md p-6 border border-[#e2e8e0] hide-scrollbar">
+              <h2 className="text-2xl font-light text-[#556958] mb-4 text-center tracking-wide">How to Play 10,000</h2>
+              
+              <div className="space-y-4 text-sm leading-relaxed text-stone-600">
+                <p className="text-center font-medium">Goal: Be the first to reach a total of 10,000 points safely saved!</p>
+                
+                <div className="bg-[#f4f7f4] p-4 rounded-lg border border-[#e2e8e0]">
+                  <h3 className="font-medium text-stone-700 mb-2">On Your Turn:</h3>
+                  <ol className="list-decimal list-inside space-y-1.5 pl-2">
+                    <li>Roll all 6 dice.</li>
+                    <li>Pick out your "scoring dice" (like 1s, 5s, or triples) to get points.</li>
+                    <li className="pt-1"><strong>The Big Choice:</strong> 
+                      <ul className="list-disc list-inside pl-4 mt-1 space-y-1">
+                        <li><strong>Save Points & Stop:</strong> Add these points safely to your total score and end your turn.</li>
+                        <li><strong>Risk It!:</strong> Roll the leftover dice to try and get MORE points!</li>
+                      </ul>
+                    </li>
+                    <li className="pt-1 text-[#c98a8a] font-medium"><strong>Oh No! (Wither):</strong> If you roll and get ZERO scoring dice, you lose ALL the points you were working on this turn! (Points saved in past turns are safe).</li>
+                    <li className="pt-1"><strong>Full Bloom:</strong> If all 6 dice score points, you get to pick them all up and roll all 6 again for massive points!</li>
+                  </ol>
+                </div>
+
+                <h3 className="font-medium text-lg mt-4 text-center text-stone-500">Scoring Guide</h3>
+                <ul className="grid grid-cols-2 gap-2 text-xs">
+                  <li className="bg-white p-2 rounded border border-stone-100 shadow-sm"><strong>Single 1:</strong> 100</li>
+                  <li className="bg-white p-2 rounded border border-stone-100 shadow-sm"><strong>Single 5:</strong> 50</li>
+                  <li className="bg-white p-2 rounded border border-stone-100 shadow-sm"><strong>Three 1s:</strong> 1,000</li>
+                  <li className="bg-white p-2 rounded border border-stone-100 shadow-sm"><strong>Three 2s-6s:</strong> 100 × Face Value</li>
+                  <li className="bg-[#f6f3e6] p-2 rounded border border-[#e2dec7] shadow-sm"><strong>Straight (1-6):</strong> 1,500</li>
+                  <li className="bg-[#f6f3e6] p-2 rounded border border-[#e2dec7] shadow-sm"><strong>Three Pairs:</strong> 1,500</li>
+                </ul>
+              </div>
+
+              <button onClick={() => setView('menu')} className="mt-6 w-full py-3 bg-[#718b76] hover:bg-[#607a65] text-white text-lg font-medium rounded-lg transition shadow-sm">
+                Got it! Let's Play
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // PLAY VIEW
+      const isHumanTurn = mode === 'human' || currentPlayer === 0;
+
+      return (
+        <div className="h-full flex flex-col">
+          
+          {/* Compact Top Header */}
+          <div className={`p-2 text-center transition-colors duration-500 ${phase === 'farkle' ? 'bg-[#c98a8a] text-white' : phase === 'win' ? 'bg-[#d4cdb3] text-stone-800' : 'bg-[#718b76] text-[#fdfbf7] shadow-sm'}`}>
+            <div className="max-w-4xl mx-auto flex items-center justify-center gap-2">
+              <span className="text-xl">{phase === 'farkle' ? '🥀' : phase === 'win' ? '✨' : '🍃'}</span>
+              <p className="text-sm md:text-base font-medium tracking-wide">{getHelperMessage()}</p>
+            </div>
+          </div>
+
+          <div className="flex-1 max-w-6xl mx-auto w-full p-3 flex gap-4 min-h-0">
+            
+            {/* Left Column: Scoreboard */}
+            <div className="w-1/4 flex flex-col gap-3 h-full">
+              <div className="bg-[#fdfbf7] rounded-xl shadow-sm border border-[#e2e8e0] p-3">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-[#89a7b1] mb-2">Safe Scores</h2>
+                {players.map((p, idx) => (
+                  <div key={idx} className={`p-2 rounded-lg mb-2 flex justify-between items-center transition-colors text-sm ${currentPlayer === idx ? 'bg-[#eef2eb] border border-[#d1dacb]' : 'bg-transparent border border-transparent'}`}>
+                    <span className={`font-medium ${currentPlayer === idx ? 'text-[#556958]' : 'text-stone-500'}`}>
+                      {p.name}
+                    </span>
+                    <span className="font-bold">{p.score}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-[#f6f3e6] rounded-xl shadow-sm border border-[#e2dec7] p-3 text-center flex-1 flex flex-col justify-center">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-[#b59a68]">Current Turn (At Risk)</h2>
+                <div className="text-4xl font-light text-[#a38855] my-2">
+                  {currentTurnScore + (isSelectionValid ? potentialScore : 0)}
+                </div>
+              </div>
+
+              <button onClick={() => setView('menu')} className="mt-auto py-2 bg-[#e2e8e0] hover:bg-[#d1d9ce] text-[#556958] text-sm font-medium rounded-lg transition">
+                Exit Garden
+              </button>
+            </div>
+
+            {/* Center Column: Game Board */}
+            <div className="w-2/4 bg-[#eaefe8] rounded-2xl shadow-inner border-2 border-[#dce3d8] p-4 flex flex-col relative overflow-hidden">
+              
+              {/* Banked Dice Area */}
+              <div className="min-h-[3rem] flex flex-wrap gap-1.5 justify-center bg-stone-200/40 p-2 rounded-lg mb-4">
+                 {bankedDice.length === 0 ? (
+                   <span className="text-[#a1b09f] text-xs font-medium italic self-center">Rolled / Used Dice</span>
+                 ) : (
+                   bankedDice.map(d => <Die key={d.id} {...d} />)
+                 )}
+              </div>
+
+              {/* Active/Selected Dice Area */}
+              <div className="flex-1 flex flex-wrap justify-center items-center gap-3">
+                {activeDice.concat(selectedDice).map(d => (
+                  <Die key={d.id} {...d} onClick={() => phase === 'select' && toggleDie(d.id)} />
+                ))}
+              </div>
+
+              {/* Controls */}
+              <div className="mt-4 flex gap-3 justify-center">
+                {phase === 'roll' && (
+                  <button 
+                    onClick={handleRoll} 
+                    disabled={!isHumanTurn || isRolling}
+                    className="px-6 py-3 bg-[#c2a878] hover:bg-[#b59a68] disabled:opacity-50 text-white text-lg font-medium tracking-wide rounded-xl shadow-sm active:translate-y-0.5 transition-all w-full max-w-xs"
+                  >
+                    Roll Dice
+                  </button>
+                )}
+
+                {phase === 'select' && (
+                  <>
+                    <button 
+                      onClick={handleRollAgain}
+                      disabled={!isHumanTurn || !isSelectionValid || selectedDice.length === 0}
+                      className="px-4 py-3 bg-[#89a7b1] hover:bg-[#7896a0] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm md:text-base font-medium rounded-xl shadow-sm active:translate-y-0.5 transition-all flex-1"
+                    >
+                      Risk It! (Roll Again)
+                    </button>
+                    <button 
+                      onClick={handleBank}
+                      disabled={!isHumanTurn || !isSelectionValid || selectedDice.length === 0}
+                      className="px-4 py-3 bg-[#718b76] hover:bg-[#607a65] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm md:text-base font-medium rounded-xl shadow-sm active:translate-y-0.5 transition-all flex-1"
+                    >
+                      Save Points & Stop
+                    </button>
+                  </>
+                )}
+
+                {phase === 'farkle' && (
+                  <button 
+                    onClick={handleNextPlayer}
+                    className="px-6 py-3 bg-[#c98a8a] hover:bg-[#b87979] text-white text-lg font-medium tracking-wide rounded-xl shadow-sm active:translate-y-0.5 transition-all w-full max-w-xs"
+                  >
+                    End Turn (0 Points)
+                  </button>
+                )}
+
+                {phase === 'win' && (
+                   <button 
+                   onClick={() => setView('menu')}
+                   className="px-6 py-3 bg-[#d4cdb3] hover:bg-[#c2bc9e] text-stone-800 text-lg font-medium tracking-wide rounded-xl shadow-sm active:translate-y-0.5 transition-all w-full max-w-xs"
+                 >
+                   Play Again
+                 </button>
+                )}
+                
+                {phase === 'cpu-decision' && (
+                  <div className="text-[#718b76] text-sm font-medium animate-pulse py-3">
+                    Computer is deciding...
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column: Cheat Sheet */}
+            <div className="w-1/4 h-full overflow-y-auto pr-1 pb-2 scrollbar-thin scrollbar-thumb-[#d1dacb] scrollbar-track-transparent">
+              <div className="bg-[#fdfbf7] rounded-xl shadow-sm border border-[#e2e8e0] p-3 min-h-full">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-[#89a7b1] mb-3 text-center">
+                  Scoring Guide
+                </h2>
+                <div className="space-y-2 text-xs text-stone-600">
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium flex items-center gap-1.5"><span className="w-4 h-4 bg-[#718b76] rounded-sm flex items-center justify-center text-white text-[10px]">1</span></span>
+                    <span className="font-bold text-[#556958]">100</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium flex items-center gap-1.5"><span className="w-4 h-4 bg-[#718b76] rounded-sm flex items-center justify-center text-white text-[10px]">5</span></span>
+                    <span className="font-bold text-[#556958]">50</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium">Three 1s</span>
+                    <span className="font-bold text-[#556958]">1,000</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium">Three 2s</span>
+                    <span className="font-bold text-[#556958]">200</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium">Three 3s</span>
+                    <span className="font-bold text-[#556958]">300</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium">Three 4s</span>
+                    <span className="font-bold text-[#556958]">400</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium">Three 5s</span>
+                    <span className="font-bold text-[#556958]">500</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-white p-1.5 rounded border border-[#f0f2ee] shadow-sm">
+                    <span className="font-medium">Three 6s</span>
+                    <span className="font-bold text-[#556958]">600</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-[#f6f3e6] p-1.5 rounded border border-[#e2dec7] shadow-sm mt-3">
+                    <span className="font-medium">Straight</span>
+                    <span className="font-bold text-[#a38855]">1,500</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-[#f6f3e6] p-1.5 rounded border border-[#e2dec7] shadow-sm">
+                    <span className="font-medium">3 Pairs</span>
+                    <span className="font-bold text-[#a38855]">1,500</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      );
+    }
+
+    // Render the React application to the DOM
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
