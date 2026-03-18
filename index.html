@@ -474,7 +474,10 @@
 
               {/* Active/Selected Dice Area */}
               <div className="flex-1 flex flex-wrap justify-center items-center gap-3">
-                {activeDice.concat(selectedDice).map(d => (
+                {/* Filter out banked dice, but keep active and selected dice in their original array order 
+                  so they don't jump around when clicked.
+                */}
+                {dice.filter(d => d.status !== 'banked').map(d => (
                   <Die key={d.id} {...d} onClick={() => phase === 'select' && toggleDie(d.id)} />
                 ))}
               </div>
