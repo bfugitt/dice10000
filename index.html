@@ -291,7 +291,13 @@
           }
           return nextDice;
         });
+        
         setPhase('roll');
+        
+        // Automatically trigger the roll for the human player
+        if (currentPlayer === 0 || mode === 'human') {
+          handleRoll();
+        }
       };
 
       const handleBank = () => {
@@ -325,6 +331,7 @@
         }
 
         if (phase === 'roll') {
+          if (isRolling) return "Rolling the dice...";
           return bankedDice.length === 0 
             ? "Your turn! Roll the dice to start earning points." 
             : "You decided to risk it! Rolling the remaining dice...";
@@ -480,7 +487,7 @@
                     disabled={!isHumanTurn || isRolling}
                     className="px-6 py-3 bg-[#c2a878] hover:bg-[#b59a68] disabled:opacity-50 text-white text-lg font-medium tracking-wide rounded-xl shadow-sm active:translate-y-0.5 transition-all w-full max-w-xs"
                   >
-                    Roll Dice
+                    {isRolling ? 'Rolling...' : 'Roll Dice'}
                   </button>
                 )}
 
